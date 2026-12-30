@@ -90,6 +90,7 @@ class MiniAppRegressionTests(unittest.TestCase):
                 "subgroup": "لوازم برقی آشپزخانه",
                 "expected_order": ["عنوان: سرخ کن مولینکس", "وضعیت: در حد نو", "قیمت (تومان): ۲٬۵۰۰٬۰۰۰", "توضیحات:\\nسرخ کن مولینکس"],
                 "expected_tags": ["#خانه_و_آشپزخانه", "#لوازم_برقی_آشپزخانه", "#سرخ_کن", "#مولینکس"],
+                "expected_description": "سرخ کن مولینکس",
             },
             {
                 "name": "inline_description",
@@ -99,6 +100,7 @@ class MiniAppRegressionTests(unittest.TestCase):
                 "subgroup": "لوازم برقی آشپزخانه",
                 "expected_order": ["قیمت (تومان): ۲٬۵۰۰٬۰۰۰", "توضیحات:\\nظرفیت مناسب برای خانواده"],
                 "expected_tags": ["#خانه_و_آشپزخانه", "#لوازم_برقی_آشپزخانه", "#سرخ_کن", "#مولینکس"],
+                "expected_description": "ظرفیت مناسب برای خانواده",
             },
             {
                 "name": "ordinary_listing",
@@ -141,7 +143,7 @@ class MiniAppRegressionTests(unittest.TestCase):
                 self.assertEqual(len(hashtags), len(set(hashtags)), output)
                 self.assertEqual(output.count("عنوان: کفش ونس سفید"), 1 if scenario["name"] == "venus_shoe" else 0, output)
                 self.assertIn("توضیحات:\n", output)
-                expected_description = "کاملاً سالم و تمیز" if scenario["name"] == "venus_shoe" else "کم کارکرد و تمیز"
+                expected_description = scenario.get("expected_description") or ("کاملاً سالم و تمیز" if scenario["name"] == "venus_shoe" else "کم کارکرد و تمیز")
                 self.assertIn(expected_description, output)
 
     def test_all_inline_javascript_passes_node_syntax_check(self):
