@@ -3,6 +3,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import json
 import subprocess
 import tempfile
 import unittest
@@ -66,15 +67,15 @@ class MiniAppRegressionTests(unittest.TestCase):
 
     def test_caption_composition_keeps_manual_price_and_generates_useful_tags(self):
         match = re.search(
-            r"  function composeCaption\(\) \{[\\s\\S]*?\\n  \\}\\n\\n  function updatePreview",
+            r"  function composeCaption\(\) \{[\s\S]*?\n  \}\n\n  function updatePreview",
             HTML,
         )
         self.assertIsNotNone(match, "Could not isolate composeCaption() for behavior tests")
-        function_source = match.group(0).split("\\n\\n  function updatePreview", 1)[0]
+        function_source = match.group(0).split("\n\n  function updatePreview", 1)[0]
         scenarios = [
             {
                 "name": "venus_shoe",
-                "text": "کفش ونس سفید\\nنوع کالا: کفش\\nرنگ: سفید\\nجنس: چرم مصنوعی\\nتوضیحات:\\nکاملاً سالم و تمیز",
+                "text": "کفش ونس سفید\nنوع کالا: کفش\nرنگ: سفید\nجنس: چرم مصنوعی\nتوضیحات:\nکاملاً سالم و تمیز",
                 "price": "۱٬۲۰۰٬۰۰۰",
                 "group": "پوشاک و مد",
                 "subgroup": "کفش زنانه",
@@ -83,26 +84,26 @@ class MiniAppRegressionTests(unittest.TestCase):
             },
             {
                 "name": "ordinary_listing",
-                "text": "عنوان: سرخ کن مولینکس\\nنوع کالا: لوازم برقی آشپزخانه\\nوضعیت: سالم\\nتوضیحات:\\nکم کارکرد و تمیز",
+                "text": "عنوان: سرخ کن مولینکس\nنوع کالا: لوازم برقی آشپزخانه\nوضعیت: سالم\nتوضیحات:\nکم کارکرد و تمیز",
                 "price": "۵٬۵۰۰٬۰۰۰",
                 "group": "خانه و آشپزخانه",
                 "subgroup": "لوازم برقی آشپزخانه",
                 "expected_order": ["وضعیت: سالم", "قیمت (تومان): ۵٬۵۰۰٬۰۰۰", "توضیحات:"],
-                "expected_tags": ["#خانه_و_آشپزخانه", "#لوازم_برقی_آشپزخانه", "#لوازم_برقی_آشپزخانه", "#مولینکس"],
+                "expected_tags": ["#خانه_و_آشپزخانه", "#لوازم_برقی_آشپزخانه", "#مولینکس"],
             },
         ]
         for scenario in scenarios:
             with self.subTest(scenario=scenario["name"]):
                 payload = json.dumps(scenario, ensure_ascii=False)
                 harness = (
-                    "const data = " + payload + ";\\n"
+                    "const data = " + payload + ";\n"
                     "const elements = {price:{value:data.price}, "
                     "adGroup:{selectedOptions:[{textContent:data.group}]}, "
-                    "adSubgroup:{selectedOptions:[{textContent:data.subgroup}]}};\\n"
-                    "const $ = id => elements[id];\\n"
-                    "const editedText = {value:data.text}; const caption = {value:''};\\n"
-                    "const filterOcrBoilerplate = value => value;\\n"
-                    + function_source + "\\n"
+                    "adSubgroup:{selectedOptions:[{textContent:data.subgroup}]}};\n"
+                    "const $ = id => elements[id];\n"
+                    "const editedText = {value:data.text}; const caption = {value:''};\n"
+                    "const filterOcrBoilerplate = value => value;\n"
+                    + function_source + "\n"
                     "composeCaption(); process.stdout.write(caption.value);"
                 )
                 result = subprocess.run(
@@ -118,8 +119,9 @@ class MiniAppRegressionTests(unittest.TestCase):
                 for tag in scenario["expected_tags"]:
                     self.assertIn(tag, output)
                 self.assertEqual(output.count("قیمت (تومان):"), 1, output)
-                self.assertIn("توضیحات:\\n", output)
-                self.assertIn("کاملاً سالم و تمیز" if scenario["name"] == "venus_shoe" else "کم کارکرد و تمیز", output)
+                self.assertIn("توضیحات:\n", output)
+                expected_description = "کاملاً سالم و تمیز" if scenario["name"] == "venus_shoe" else "کم کارکرد و تمیز"
+                self.assertIn(expected_description, output)
 
     def test_all_inline_javascript_passes_node_syntax_check(self):
         scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script>", HTML, re.IGNORECASE)
