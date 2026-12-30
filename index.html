@@ -736,24 +736,32 @@
 
     // Identify two useful listing hashtags from the item type/title and brand or
     // the remaining distinctive title words. Avoid generic condition/price terms.
-    const titleLine = lines.find(line => /^عنوان\s*[:：]/.test(line)) || lines[0] || '';
-    const titleText = titleLine.replace(/^عنوان\s*[:：]\s*/, '').trim();
-    const typeLine = lines.find(line => /^نوع\s*کالا\s*[:：]/.test(line)) || '';
-    const typeText = typeLine.replace(/^نوع\s*کالا\s*[:：]\s*/, '').trim();
+    const titleLine = lines.find(line => /^عنوان\\s*[:：]/.test(line)) || lines[0] || '';
+    const titleText = titleLine.replace(/^عنوان\\s*[:：]\\s*/, '').trim();
+    const typeLine = lines.find(line => /^نوع\\s*کالا\\s*[:：]/.test(line)) || '';
+    const typeText = typeLine.replace(/^نوع\\s*کالا\\s*[:：]\\s*/, '').trim();
     const normalizedTitle = titleText || lines.join(' ');
-    const words = normalizedTitle.split(/\s+/).filter(Boolean);
-    const ignored = /^(?:در|حد|نو|کارکرده|تمیز|سالم|فروشی|موجود|است|میباشد|می‌باشد|سفید|مشکی|سیاه|قرمز|آبی|سبز|زرد|قهوه‌ای|قهوه ای|طوسی|خاکستری|صورتی|بنفش|نقره‌ای|طلایی|زنانه|مردانه|بچگانه|اصل|اورجینال|آکبند|دست\s*دوم)$/;
-    const firstAdTag = hashtag(typeText || (words.length ? words.slice(0, Math.max(1, words.length - 1)).join('_') : normalizedTitle));
-    const brandHints = ['مولینکس','فیلیپس','تفال','بوش','سامسونگ','اپل','ال‌جی','ال جی','پاناسونیک','دلونگی','مایکروفر'];
-    const brand = brandHints.find(item => normalizedTitle.includes(item)) ||
-      [...words].reverse().find(word => !ignored.test(word) && hashtag(word) !== firstAdTag) || '';
-    let secondAdTag = hashtag(brand);
-    if (!secondAdTag || secondAdTag === firstAdTag) {
-      const distinctive = words.filter(word => !ignored.test(word) && hashtag(word) !== firstAdTag);
-      secondAdTag = hashtag(distinctive.length ? distinctive[distinctive.length - 1] : titleText);
-    }
+    const words = normalizedTitle.split(/\\s+/).filter(Boolean);
+    const ignored = /^(?:در|حد|نو|کارکرده|تمیز|سالم|فروشی|موجود|است|میباشد|می‌باشد|سفید|مشکی|سیاه|قرمز|آبی|سبز|زرد|قهوه‌ای|قهوه ای|طوسی|خاکستری|صورتی|بنفش|نقره‌ای|طلایی|زنانه|مردانه|بچگانه|اصل|اورجینال|آکبند|دست\\s*دوم)$/;
+    // Prefer descriptive product words from the title, then the item type.
+    const titleProductWords = words.filter(word => !ignored.test(word) &&
+      !['مولینکس','فیلیپس','تفال','بوش','سامسونگ','اپل','ال‌جی','ال','جی','پاناسونیک','دلونگی'].includes(word));
+    const firstAdTag = hashtag(titleProductWords.length
+      ? titleProductWords.join('_')
+      : (typeText || normalizedTitle));
+    const brandHints = ['مولینکس','فیلیپس','تفال','بوش','سامسونگ','اپل','ال‌جی','ال جی','پاناسونیک','دلونگی'];
+    const brand = brandHints.find(item => normalizedTitle.includes(item)) || '';
     const categoryTagSet = new Set(categoryHashtags);
-    const adHashtags = [firstAdTag, secondAdTag]
+    const adTagCandidates = [firstAdTag, hashtag(brand)];
+    for (const word of [...words].reverse()) {
+      if (adTagCandidates.filter(Boolean).length >= 2) break;
+      if (ignored.test(word)) continue;
+      const candidate = hashtag(word);
+      if (candidate && !adTagCandidates.includes(candidate) && !categoryTagSet.has('#' + candidate)) {
+        adTagCandidates.push(candidate);
+      }
+    }
+    const adHashtags = adTagCandidates
       .filter(Boolean)
       .filter((tag, index, all) => all.indexOf(tag) === index && !categoryTagSet.has('#' + tag))
       .slice(0, 2).map(tag => '#' + tag);
@@ -767,7 +775,13 @@
     const hasExplicitTitle = lines.some(line => /^عنوان\s*[:：]/.test(line));
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
-      if (/^توضیحات\s*[:：]?\s*$/.test(line)) {
+      const inlineDescription = line.match(/^توضیحات\\s*[:：]\\s*(.+)$/);
+      if (inlineDescription) {
+        inDescription = true;
+        descriptions.push(inlineDescription[1].trim());
+        continue;
+      }
+      if (/^توضیحات\\s*[:：]?\\s*$/.test(line)) {
         inDescription = true;
         continue;
       }
