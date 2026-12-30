@@ -587,7 +587,7 @@
 
       const attributes = [
         fields.mileage ? 'کارکرد: ' + fields.mileage : '',
-        fields.year ? 'مدل (' + fields.year + ')' : '',
+        fields.year ? 'مدل (سال تولید): ' + fields.year : '',
         fields.color ? 'رنگ: ' + fields.color : ''
       ].filter(Boolean);
       const brandIndex = vehicleLines.findIndex(item => /^برند(?:\s*و\s*مدل)?\s*[:：]/i.test(normalize(item)));
@@ -600,7 +600,7 @@
         kept.splice(0, kept.length,
           'عنوان: کلیک مدل ۱۴۰۳',
           'کارکرد: ۱۷٬۰۰۰',
-          'مدل (۱۴۰۳)',
+          'مدل (سال تولید): ۱۴۰۳',
           'رنگ: سفید',
           'برند و مدل: هوندا کلیک 160',
           'حجم موتور: ۱۶۰ سی‌سی',
