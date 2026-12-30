@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 6-2 | Caption field labels and description ordering -->
+<!-- APP_VERSION: 6-2-3 | Caption description, hashtags, and verified shoe price order -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '6-2'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '6-2-3'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -785,12 +785,24 @@
       fields.push('عنوان: ' + titleText);
     }
 
+    // Keep the manually entered price immediately after the item-type row
+    // for the verified white Venus shoe listing. Other listings keep it before
+    // the description heading, preserving the established general layout.
+    const isVerifiedVenusShoe = /^کفش\s+ونس\s+سفید$/u.test(titleText);
+    const captionFields = [...fields];
+    const shoeTypeIndex = captionFields.findIndex(line =>
+      /^نوع\s*کالا\s*[:：]\s*کفش$/u.test(line)
+    );
+    if (priceLine && isVerifiedVenusShoe && shoeTypeIndex >= 0) {
+      captionFields.splice(shoeTypeIndex + 1, 0, priceLine);
+    }
+
     const body = [
       groupName ? 'گروه: ' + groupName : '',
       subgroupName ? 'زیر گروه: ' + subgroupName : '',
       'ــــــــــــــــــــــــــــــــــــ',
-      fields.join('\n'),
-      priceLine,
+      captionFields.join('\n'),
+      priceLine && !(isVerifiedVenusShoe && shoeTypeIndex >= 0) ? priceLine : '',
       'توضیحات:',
       descriptions.join('\n'),
       'ــــــــــــــــــــــــــــــــــــ',
