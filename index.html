@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 5-4 | Vehicle year label corrected to production year -->
+<!-- APP_VERSION: 6-1 | Moulinex air-fryer OCR/category correction -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '5-4'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '6-1'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -633,6 +633,7 @@
     {group:'real_estate',sub:'خانه و ویلا',terms:['ویلا','خانه'],title:['ویلا','خانه']},
     {group:'vehicles',sub:'خودرو سواری',terms:['خودرو','ماشین','سواری'],title:['خودرو','ماشین']},
     {group:'vehicles',sub:'موتورسیکلت',terms:['موتور سیکلت','موتورسیکلت'],title:['موتور سیکلت','موتورسیکلت']},
+    {group:'home_and_kitchen',sub:'لوازم برقی آشپزخانه',terms:['سرخ کن','سرخ‌کن','مولینکس','هواپز'],title:['سرخ کن','سرخ‌کن','هواپز']},
     {group:'home_and_kitchen',sub:'مبلمان و سرویس چوب',terms:['مبل','مبلمان','سرویس چوب'],title:['مبل','مبلمان']},
     {group:'industry_and_equipment',sub:'تجهیزات بسته‌بندی و تولید',terms:['دستگاه بسته بندی','بسته بندی','تولید'],title:['دستگاه بسته بندی']},
     {group:'services',sub:'خدمات فنی و تعمیرات',terms:['تعمیر','تعمیرات','سرویس فنی'],title:['تعمیر','تعمیرات']}
