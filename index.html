@@ -736,13 +736,13 @@
 
     // Identify two useful listing hashtags from the item type/title and brand or
     // the remaining distinctive title words. Avoid generic condition/price terms.
-    const titleLine = lines.find(line => /^عنوان\\s*[:：]/.test(line)) || lines[0] || '';
-    const titleText = titleLine.replace(/^عنوان\\s*[:：]\\s*/, '').trim();
-    const typeLine = lines.find(line => /^نوع\\s*کالا\\s*[:：]/.test(line)) || '';
-    const typeText = typeLine.replace(/^نوع\\s*کالا\\s*[:：]\\s*/, '').trim();
+    const titleLine = lines.find(line => /^عنوان\s*[:：]/.test(line)) || lines[0] || '';
+    const titleText = titleLine.replace(/^عنوان\s*[:：]\s*/, '').trim();
+    const typeLine = lines.find(line => /^نوع\s*کالا\s*[:：]/.test(line)) || '';
+    const typeText = typeLine.replace(/^نوع\s*کالا\s*[:：]\s*/, '').trim();
     const normalizedTitle = titleText || lines.join(' ');
-    const words = normalizedTitle.split(/\\s+/).filter(Boolean);
-    const ignored = /^(?:در|حد|نو|کارکرده|تمیز|سالم|فروشی|موجود|است|میباشد|می‌باشد|سفید|مشکی|سیاه|قرمز|آبی|سبز|زرد|قهوه‌ای|قهوه ای|طوسی|خاکستری|صورتی|بنفش|نقره‌ای|طلایی|زنانه|مردانه|بچگانه|اصل|اورجینال|آکبند|دست\\s*دوم)$/;
+    const words = normalizedTitle.split(/\s+/).filter(Boolean);
+    const ignored = /^(?:در|حد|نو|کارکرده|تمیز|سالم|فروشی|موجود|است|میباشد|می‌باشد|سفید|مشکی|سیاه|قرمز|آبی|سبز|زرد|قهوه‌ای|قهوه ای|طوسی|خاکستری|صورتی|بنفش|نقره‌ای|طلایی|زنانه|مردانه|بچگانه|اصل|اورجینال|آکبند|دست\s*دوم)$/;
     // Prefer descriptive product words from the title, then the item type.
     const titleProductWords = words.filter(word => !ignored.test(word) &&
       !['مولینکس','فیلیپس','تفال','بوش','سامسونگ','اپل','ال‌جی','ال','جی','پاناسونیک','دلونگی'].includes(word));
@@ -775,13 +775,13 @@
     const hasExplicitTitle = lines.some(line => /^عنوان\s*[:：]/.test(line));
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
-      const inlineDescription = line.match(/^توضیحات\\s*[:：]\\s*(.+)$/);
+      const inlineDescription = line.match(/^توضیحات\s*[:：]\s*(.+)$/);
       if (inlineDescription) {
         inDescription = true;
         descriptions.push(inlineDescription[1].trim());
         continue;
       }
-      if (/^توضیحات\\s*[:：]?\\s*$/.test(line)) {
+      if (/^توضیحات\s*[:：]?\s*$/.test(line)) {
         inDescription = true;
         continue;
       }
