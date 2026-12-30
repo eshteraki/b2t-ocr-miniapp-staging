@@ -762,13 +762,18 @@
     const fields = [];
     const descriptions = [];
     let inDescription = false;
-    for (const line of lines) {
+    const hasExplicitTitle = lines.some(line => /^عنوان\s*[:：]/.test(line));
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
       if (/^توضیحات\s*[:：]?\s*$/.test(line)) {
         inDescription = true;
         continue;
       }
       if (inDescription) {
         descriptions.push(line);
+      } else if (index === 0 && !hasExplicitTitle && !knownField.test(line)) {
+        // The first unlabelled OCR line is the ad title, not description text.
+        fields.push('عنوان: ' + line);
       } else if (knownField.test(line)) {
         fields.push(line.replace(/^نوع\s*کالا\s+(?![:：])/, 'نوع کالا: '));
       } else {
