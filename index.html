@@ -707,86 +707,98 @@
   }
 
   function composeCaption() {
-    // Apply the OCR cleanup again at caption composition time as a safety net,
-    // so manually pasted or edited OCR output cannot leak an OCR price into the caption.
+    // Re-run OCR cleanup before composing the caption; the manual price is never inferred.
     const cleanedText = filterOcrBoilerplate(editedText.value);
-    const text = cleanedText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
+    let lines = cleanedText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+
+    // Remove category/hash lines if a user pasted a previously composed caption.
+    lines = lines.filter(line =>
+      !/^(?:گروه|زیر\s*گروه)\s*[:：]/.test(line) &&
+      !/^#/.test(line) &&
+      !/^ـ{5,}$/.test(line)
+    );
+
     const price = $('price').value.trim();
     const priceLine = price ? 'قیمت (تومان): ' + price : '';
-    const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
-    const subgroupName = $('adSubgroup').value || '';
-    const categoryLines = [
+    const groupName = $('adGroup').selectedOptions[0]?.textContent?.trim() || '';
+    const subgroupName = $('adSubgroup').selectedOptions[0]?.textContent?.trim() || '';
+
+    const hashtag = value => String(value || '')
+      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+      .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+      .replace(/[^\u0600-\u06ff\da-zA-Z]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+
+    const categoryHashtags = [
+      groupName ? '#' + hashtag(groupName) : '',
+      subgroupName ? '#' + hashtag(subgroupName) : ''
+    ].filter(Boolean);
+
+    // Identify two useful listing hashtags from the item type/title and brand or
+    // the remaining distinctive title words. Avoid generic condition/price terms.
+    const titleLine = lines.find(line => /^عنوان\s*[:：]/.test(line)) || lines[0] || '';
+    const titleText = titleLine.replace(/^عنوان\s*[:：]\s*/, '').trim();
+    const typeLine = lines.find(line => /^نوع\s*کالا\s*[:：]/.test(line)) || '';
+    const typeText = typeLine.replace(/^نوع\s*کالا\s*[:：]\s*/, '').trim();
+    const normalizedTitle = titleText || lines.join(' ');
+    const words = normalizedTitle.split(/\s+/).filter(Boolean);
+    const ignored = /^(?:در|حد|نو|کارکرده|تمیز|سالم|فروشی|موجود|است|میباشد|می‌باشد)$/;
+    const brandHints = ['مولینکس','فیلیپس','تفال','بوش','سامسونگ','اپل','ال‌جی','ال جی','پاناسونیک','دلونگی','مایکروفر'];
+    const brand = brandHints.find(item => normalizedTitle.includes(item)) ||
+      (words.length > 1 ? words[words.length - 1] : '');
+    const firstAdTag = hashtag(typeText || (words.length ? words.slice(0, Math.max(1, words.length - 1)).join('_') : normalizedTitle));
+    let secondAdTag = hashtag(brand);
+    if (!secondAdTag || secondAdTag === firstAdTag) {
+      const distinctive = words.filter(word => !ignored.test(word) && hashtag(word) !== firstAdTag);
+      secondAdTag = hashtag(distinctive.length ? distinctive[distinctive.length - 1] : titleText);
+    }
+    const adHashtags = [firstAdTag, secondAdTag]
+      .filter(Boolean).filter((tag, index, all) => all.indexOf(tag) === index)
+      .slice(0, 2).map(tag => '#' + tag);
+
+    // Separate structured fields from free-form description text. Any unlabeled
+    // OCR lines are retained under the description heading rather than dropped.
+    const knownField = /^(?:عنوان|نوع\s*کالا|وضعیت|برند(?:\s*و\s*مدل)?|مدل(?:\s*\(سال تولید\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\/مردانه|مایل به معاوضه|بافت|نوع پشتی)\s*[:：]/;
+    const fields = [];
+    const descriptions = [];
+    let inDescription = false;
+    for (const line of lines) {
+      if (/^توضیحات\s*[:：]?\s*$/.test(line)) {
+        inDescription = true;
+        continue;
+      }
+      if (inDescription) {
+        descriptions.push(line);
+      } else if (knownField.test(line)) {
+        fields.push(line.replace(/^نوع\s*کالا\s+(?![:：])/, 'نوع کالا: '));
+      } else {
+        descriptions.push(line);
+      }
+    }
+
+    // Ensure the title has an explicit label without altering its content.
+    if (fields.length && !fields.some(line => /^عنوان\s*[:：]/.test(line))) {
+      const firstTitle = fields.findIndex(line => !knownField.test(line));
+      if (firstTitle >= 0) fields[firstTitle] = 'عنوان: ' + fields[firstTitle];
+      else fields.unshift('عنوان: ' + titleText);
+    } else if (!fields.length && titleText) {
+      fields.push('عنوان: ' + titleText);
+    }
+
+    const body = [
       groupName ? 'گروه: ' + groupName : '',
-      subgroupName ? 'زیر گروه: ' + subgroupName : ''
+      subgroupName ? 'زیر گروه: ' + subgroupName : '',
+      'ــــــــــــــــــــــــــــــــــــ',
+      fields.join('\n'),
+      priceLine,
+      'توضیحات:',
+      descriptions.join('\n'),
+      'ــــــــــــــــــــــــــــــــــــ',
+      ...categoryHashtags,
+      ...adHashtags
     ].filter(Boolean).join('\n');
 
-    if (!text) {
-      caption.value = [categoryLines, 'ــــــــــــــــــــــــــــــــــــ', priceLine].filter(Boolean).join('\n');
-      return;
-    }
-
-    let listingText = text;
-
-    // Normalize the item-type label when OCR/editor text omits its colon.
-    listingText = listingText.replace(/^نوع کالا\\s+(?![:：])(?=\\S)/gm, 'نوع کالا: ');
-
-    // Move any trailing unlabeled text into the description field. This handles
-    // OCR output where the description text appears immediately before an empty
-    // "توضیحات:" heading instead of after it.
-    const descriptionMatch = /^توضیحات\\s*[:：]?\\s*$/m.exec(listingText);
-    if (descriptionMatch) {
-      const beforeDescription = listingText.slice(0, descriptionMatch.index).trimEnd();
-      const afterDescription = listingText.slice(descriptionMatch.index + descriptionMatch[0].length).trim();
-      const beforeLines = beforeDescription.split('\\n');
-      const knownField = /^(?:عنوان|نوع کالا|وضعیت|برند(?: و مدل)?|مدل(?: \\(سال تولید\\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\/مردانه|مایل به معاوضه)\\s*[:：]/;
-      const descriptionLines = [];
-      while (beforeLines.length > 1 && !knownField.test(beforeLines[beforeLines.length - 1].trim())) {
-        descriptionLines.unshift(beforeLines.pop().trim());
-      }
-      const existingDescription = afterDescription ? afterDescription.split('\\n') : [];
-      listingText = [
-        beforeLines.join('\\n').trim(),
-        'توضیحات:',
-        ...descriptionLines,
-        ...existingDescription
-      ].filter(Boolean).join('\\n');
-    }
-
-    // In the verified shoe screenshot, price follows the category row,
-    // before the color/material/heel details.
-    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(listingText.split('\n')[0] || '')) {
-      const categoryRow = /^نوع کالا\s*[:：]\s*کفش$/m;
-      const matchCategory = categoryRow.exec(listingText);
-      if (matchCategory) {
-        const insertAt = matchCategory.index + matchCategory[0].length;
-        listingText = listingText.slice(0, insertAt) + '\n' + priceLine + listingText.slice(insertAt);
-      }
-    }
-
-    // Keep the description heading in every listing and place the manual
-    // price immediately before it, except for the verified shoe-specific rule.
-    const isSpecialShoe = /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '') &&
-      /^نوع کالا\s*[:：]\s*کفش$/m.test(text);
-    if (!isSpecialShoe) {
-      const descriptionHeading = /^توضیحات\s*:\s*$/m;
-      if (!descriptionHeading.test(listingText)) listingText = [listingText, 'توضیحات:'].join('\n');
-      const match = descriptionHeading.exec(listingText);
-      if (priceLine && match && !listingText.includes(priceLine)) {
-        const beforeDescription = listingText.slice(0, match.index).trim();
-        const descriptionAndAfter = listingText.slice(match.index).trim();
-        listingText = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
-      }
-    }
-
-    // Add an explicit title label while keeping the selected category and subgroup first.
-    const listingLines = listingText.split('\n');
-    if (listingLines.length && !/^عنوان\s*[:：]/.test(listingLines[0])) {
-      listingLines[0] = 'عنوان: ' + listingLines[0].trim();
-    }
-    listingText = listingLines.join('\n');
-
-    // Category and subgroup always occupy the first two caption lines.
-    caption.value = [categoryLines, 'ــــــــــــــــــــــــــــــــــــ', listingText].filter(Boolean).join('\n');
+    caption.value = body;
   }
 
   function updatePreview() {
