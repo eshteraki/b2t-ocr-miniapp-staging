@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 6-2-7 | Canonical ad caption field order -->
+<!-- APP_VERSION: 6-2-8 | Android-safe image handoff -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '6-2-7'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '6-2-8'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -1164,18 +1164,46 @@
     return data;
   }
 
-  function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const value = String(reader.result || '');
-        const comma = value.indexOf(',');
-        if (comma < 0) reject(new Error('خواندن تصویر ناموفق بود.'));
-        else resolve(value.slice(comma + 1));
-      };
-      reader.onerror = () => reject(new Error('خواندن فایل تصویر ناموفق بود.'));
-      reader.readAsDataURL(file);
-    });
+  async function fileToBase64(file) {
+    // Prefer Blob.arrayBuffer(): on some Android Telegram WebViews,
+    // FileReader.readAsDataURL can fail for a file selected via the system picker.
+    let buffer;
+    try {
+      if (file && typeof file.arrayBuffer === 'function') {
+        buffer = await file.arrayBuffer();
+      }
+    } catch (error) {
+      console.warn('Blob.arrayBuffer failed; falling back to FileReader.', error);
+    }
+
+    // Compatibility fallback for older WebViews without Blob.arrayBuffer().
+    if (!buffer) {
+      buffer = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+          else reject(new Error('مرورگر دادهٔ باینری تصویر را برنگرداند.'));
+        };
+        reader.onerror = () => {
+          const cause = reader.error;
+          reject(new Error(
+            'خواندن فایل تصویر ناموفق بود' +
+            (cause && cause.name ? ' (' + cause.name + ')' : '') +
+            '؛ حجم: ' + (file && Number.isFinite(file.size) ? file.size : 0) + ' بایت.'
+          ));
+        };
+        reader.onabort = () => reject(new Error('خواندن فایل تصویر لغو شد.'));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + chunkSize));
+    }
+    return btoa(binary);
   }
 
   // Normalize selected images on the page thread before passing them to Tesseract.
