@@ -811,25 +811,30 @@
       fields.push('عنوان: ' + titleText);
     }
 
-    // Keep the manually entered price immediately after the item-type row
-    // for the verified white Venus shoe listing. Other listings keep it before
-    // the description heading, preserving the established general layout.
-    const isVerifiedVenusShoe = /^کفش\s+ونس\s+سفید$/u.test(titleText);
-    const captionFields = [...fields];
-    const shoeTypeIndex = captionFields.findIndex(line =>
-      /^نوع\s*کالا\s*[:：]\s*کفش$/u.test(line)
-    );
-    if (priceLine && isVerifiedVenusShoe && shoeTypeIndex >= 0) {
-      captionFields.splice(shoeTypeIndex + 1, 0, priceLine);
-    }
+    // Canonical field order: title, item type, condition, then other
+    // structured attributes. OCR source order must not change this layout.
+    const fieldPriority = line => {
+      if (/^عنوان\\s*[:：]/u.test(line)) return 0;
+      if (/^نوع\\s*کالا\\s*[:：]/u.test(line)) return 1;
+      if (/^وضعیت\\s*[:：]/u.test(line)) return 2;
+      return 3;
+    };
+    const captionFields = fields
+      .map((line, index) => ({line, index}))
+      .sort((a, b) => fieldPriority(a.line) - fieldPriority(b.line) || a.index - b.index)
+      .map(item => item.line);
+    const priceIndex = captionFields.findIndex(line => /^وضعیت\\s*[:：]/u.test(line));
+    const typeIndex = captionFields.findIndex(line => /^نوع\\s*کالا\\s*[:：]/u.test(line));
+    const titleIndex = captionFields.findIndex(line => /^عنوان\\s*[:：]/u.test(line));
+    const insertAfter = priceIndex >= 0 ? priceIndex : (typeIndex >= 0 ? typeIndex : titleIndex);
+    if (priceLine && insertAfter >= 0) captionFields.splice(insertAfter + 1, 0, priceLine);
 
     const body = [
       groupName ? 'گروه: ' + groupName : '',
       subgroupName ? 'زیر گروه: ' + subgroupName : '',
       'ــــــــــــــــــــــــــــــــــــ',
-      captionFields.join('\n'),
-      priceLine && !(isVerifiedVenusShoe && shoeTypeIndex >= 0) ? priceLine : '',
-      'توضیحات:',
+      captionFields.join('\\n'),
+            'توضیحات:',
       descriptions.join('\n'),
       'ــــــــــــــــــــــــــــــــــــ',
       ...categoryHashtags,
