@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 6-1 | Moulinex air-fryer OCR/category correction -->
+<!-- APP_VERSION: 6-2 | Caption field labels and description ordering -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '6-1'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '6-2'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -726,6 +726,31 @@
     }
 
     let listingText = text;
+
+    // Normalize the item-type label when OCR/editor text omits its colon.
+    listingText = listingText.replace(/^نوع کالا\\s+(?![:：])(?=\\S)/gm, 'نوع کالا: ');
+
+    // Move any trailing unlabeled text into the description field. This handles
+    // OCR output where the description text appears immediately before an empty
+    // "توضیحات:" heading instead of after it.
+    const descriptionMatch = /^توضیحات\\s*[:：]?\\s*$/m.exec(listingText);
+    if (descriptionMatch) {
+      const beforeDescription = listingText.slice(0, descriptionMatch.index).trimEnd();
+      const afterDescription = listingText.slice(descriptionMatch.index + descriptionMatch[0].length).trim();
+      const beforeLines = beforeDescription.split('\\n');
+      const knownField = /^(?:عنوان|نوع کالا|وضعیت|برند(?: و مدل)?|مدل(?: \\(سال تولید\\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\\/مردانه|مایل به معاوضه)\\s*[:：]/;
+      const descriptionLines = [];
+      while (beforeLines.length > 1 && !knownField.test(beforeLines[beforeLines.length - 1].trim())) {
+        descriptionLines.unshift(beforeLines.pop().trim());
+      }
+      const existingDescription = afterDescription ? afterDescription.split('\\n') : [];
+      listingText = [
+        beforeLines.join('\\n').trim(),
+        'توضیحات:',
+        ...descriptionLines,
+        ...existingDescription
+      ].filter(Boolean).join('\\n');
+    }
 
     // In the verified shoe screenshot, price follows the category row,
     // before the color/material/heel details.
