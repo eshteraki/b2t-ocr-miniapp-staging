@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 6-3 | Category and inferred ad hashtags -->
+<!-- APP_VERSION: 6-4 | Restore caption labels with hashtag footer -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '6-3'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '6-4'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -706,14 +706,13 @@
     $('categoryConfirmed').onchange=(e)=>{categoryState.confirmed=e.target.checked;};
   }
 
-  function toCaptionHashtag(value) {
+  function toCaptionHashtag(value, separator = '_') {
     const clean = String(value || '')
       .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim()
-      .split(/\s+/)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean)
-      .join('_');
+      .join(separator);
     return clean ? '#' + clean : '';
   }
 
@@ -723,22 +722,20 @@
       const line = lines.find(item => new RegExp('^' + label + '\\s*[:：]').test(item));
       return line ? line.replace(new RegExp('^' + label + '\\s*[:：]\\s*'), '').trim() : '';
     };
-    const candidates = [
-      readField('نوع کالا'),
-      readField('برند(?: و مدل)?'),
-      readField('تولیدکننده')
-    ];
-    if (!candidates.some(Boolean)) {
-      const titleLine = lines.find(item => /^عنوان\s*[:：]/.test(item));
-      candidates.push(titleLine ? titleLine.replace(/^عنوان\s*[:：]\s*/, '') : lines[0]);
+    const itemType = readField('نوع کالا');
+    const brand = readField('برند(?: و مدل)?') || readField('تولیدکننده');
+    const titleLine = lines.find(item => /^عنوان\s*[:：]/.test(item));
+    const title = titleLine ? titleLine.replace(/^عنوان\s*[:：]\s*/, '') : '';
+    const tags = [];
+    const typeTag = toCaptionHashtag(itemType);
+    const brandTag = toCaptionHashtag(brand);
+    if (typeTag) tags.push(typeTag);
+    if (brandTag && !tags.includes(brandTag)) tags.push(brandTag);
+    if (!tags.length && title) {
+      const titleTag = toCaptionHashtag(title);
+      if (titleTag) tags.push(titleTag);
     }
-    const hashtags = [];
-    for (const candidate of candidates) {
-      const tag = toCaptionHashtag(candidate);
-      if (tag && !hashtags.includes(tag)) hashtags.push(tag);
-      if (hashtags.length === 2) break;
-    }
-    return hashtags;
+    return tags.slice(0, 2).join('');
   }
 
   function composeCaption() {
@@ -751,8 +748,8 @@
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
     const subgroupName = $('adSubgroup').value || '';
     const categoryLines = [
-      groupName ? toCaptionHashtag(groupName) : '',
-      subgroupName ? toCaptionHashtag(subgroupName) : ''
+      groupName ? 'گروه: ' + groupName : '',
+      subgroupName ? 'زیر گروه: ' + subgroupName : ''
     ].filter(Boolean).join('\n');
 
     if (!text) {
