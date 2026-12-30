@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 6-2-3 | Caption description, hashtags, and verified shoe price order -->
+<!-- APP_VERSION: 6-2-4 | Normalize item type field and preserve description text -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '6-2-3'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '6-2-4'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -769,6 +769,8 @@
     // Separate structured fields from free-form description text. Any unlabeled
     // OCR lines are retained under the description heading rather than dropped.
     const knownField = /^(?:عنوان|نوع\s*کالا|وضعیت|برند(?:\s*و\s*مدل)?|مدل(?:\s*\(سال تولید\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\/مردانه|مایل به معاوضه|بافت|نوع پشتی)\s*[:：]/;
+    // OCR may omit the colon after the item-type label. Restore the structured field format.
+    const itemTypeWithoutColon = /^نوع\\s*کالا\\s+(.+)$/u;
     const fields = [];
     const descriptions = [];
     let inDescription = false;
@@ -787,6 +789,9 @@
       }
       if (inDescription) {
         descriptions.push(line);
+      } else if (itemTypeWithoutColon.test(line)) {
+        const itemTypeMatch = line.match(itemTypeWithoutColon);
+        fields.push('نوع کالا: ' + itemTypeMatch[1].trim());
       } else if (index === 0 && !hasExplicitTitle && !knownField.test(line)) {
         // The first unlabelled OCR line is the ad title, not description text.
         fields.push('عنوان: ' + line);
