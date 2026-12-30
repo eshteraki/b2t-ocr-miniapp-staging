@@ -119,6 +119,7 @@ class MiniAppRegressionTests(unittest.TestCase):
                 for tag in scenario["expected_tags"]:
                     self.assertIn(tag, output)
                 self.assertEqual(output.count("قیمت (تومان):"), 1, output)
+                self.assertEqual(output.count("عنوان: کفش ونس سفید"), 1 if scenario["name"] == "venus_shoe" else 0, output)
                 self.assertIn("توضیحات:\n", output)
                 expected_description = "کاملاً سالم و تمیز" if scenario["name"] == "venus_shoe" else "کم کارکرد و تمیز"
                 self.assertIn(expected_description, output)
