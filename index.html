@@ -706,6 +706,41 @@
     $('categoryConfirmed').onchange=(e)=>{categoryState.confirmed=e.target.checked;};
   }
 
+  function toCaptionHashtag(value) {
+    const clean = String(value || '')
+      .replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, '')
+      .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+      .trim()
+      .split(/\\s+/)
+      .filter(Boolean)
+      .join('_');
+    return clean ? '#' + clean : '';
+  }
+
+  function inferAdHashtags(listingText) {
+    const lines = String(listingText || '').split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+    const readField = (label) => {
+      const line = lines.find(item => new RegExp('^' + label + '\\\\s*[:：]').test(item));
+      return line ? line.replace(new RegExp('^' + label + '\\\\s*[:：]\\\\s*'), '').trim() : '';
+    };
+    const candidates = [
+      readField('نوع کالا'),
+      readField('برند(?: و مدل)?'),
+      readField('تولیدکننده')
+    ];
+    if (!candidates.some(Boolean)) {
+      const titleLine = lines.find(item => /^عنوان\\s*[:：]/.test(item));
+      candidates.push(titleLine ? titleLine.replace(/^عنوان\\s*[:：]\\s*/, '') : lines[0]);
+    }
+    const hashtags = [];
+    for (const candidate of candidates) {
+      const tag = toCaptionHashtag(candidate);
+      if (tag && !hashtags.includes(tag)) hashtags.push(tag);
+      if (hashtags.length === 2) break;
+    }
+    return hashtags;
+  }
+
   function composeCaption() {
     // Apply the OCR cleanup again at caption composition time as a safety net,
     // so manually pasted or edited OCR output cannot leak an OCR price into the caption.
@@ -716,8 +751,8 @@
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
     const subgroupName = $('adSubgroup').value || '';
     const categoryLines = [
-      groupName ? 'گروه: ' + groupName : '',
-      subgroupName ? 'زیر گروه: ' + subgroupName : ''
+      groupName ? toCaptionHashtag(groupName) : '',
+      subgroupName ? toCaptionHashtag(subgroupName) : ''
     ].filter(Boolean).join('\n');
 
     if (!text) {
