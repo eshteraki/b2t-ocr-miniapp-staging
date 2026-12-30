@@ -743,10 +743,10 @@
     const normalizedTitle = titleText || lines.join(' ');
     const words = normalizedTitle.split(/\s+/).filter(Boolean);
     const ignored = /^(?:در|حد|نو|کارکرده|تمیز|سالم|فروشی|موجود|است|میباشد|می‌باشد|سفید|مشکی|سیاه|قرمز|آبی|سبز|زرد|قهوه‌ای|قهوه ای|طوسی|خاکستری|صورتی|بنفش|نقره‌ای|طلایی|زنانه|مردانه|بچگانه|اصل|اورجینال|آکبند|دست\s*دوم)$/;
+    const firstAdTag = hashtag(typeText || (words.length ? words.slice(0, Math.max(1, words.length - 1)).join('_') : normalizedTitle));
     const brandHints = ['مولینکس','فیلیپس','تفال','بوش','سامسونگ','اپل','ال‌جی','ال جی','پاناسونیک','دلونگی','مایکروفر'];
     const brand = brandHints.find(item => normalizedTitle.includes(item)) ||
       [...words].reverse().find(word => !ignored.test(word) && hashtag(word) !== firstAdTag) || '';
-    const firstAdTag = hashtag(typeText || (words.length ? words.slice(0, Math.max(1, words.length - 1)).join('_') : normalizedTitle));
     let secondAdTag = hashtag(brand);
     if (!secondAdTag || secondAdTag === firstAdTag) {
       const distinctive = words.filter(word => !ignored.test(word) && hashtag(word) !== firstAdTag);
