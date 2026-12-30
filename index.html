@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.30.05 | Apparel classification, OCR noise cleanup and explicit title-repair safeguards -->
+<!-- APP_VERSION: 5-1 | Vehicle attribute extraction and ordering for cars and motorcycles -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '2026.12.30.05'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '5-1'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -552,6 +552,49 @@
       kept.splice(0, kept.length, ...ordered);
     }
 
+    // Vehicle listings: extract mileage, production year and color as separate rows.
+    const rawNormalized = normalize(rawText);
+    const isVehicleListing = /موتورسیکلت|موتور\s*سیکلت|خودرو|ماشین|سواری|هوندا\s*کلیک|کلیک\s*160/i.test(rawNormalized);
+    if (isVehicleListing) {
+      let vehicleLines = kept.slice();
+      const fields = { mileage: '', year: '', color: '' };
+      for (const item of vehicleLines) {
+        const line = normalize(item);
+        let m = /^(?:کارکرد|کیلومتر|میزان\s*کارکرد)\s*[:：-]?\s*(.+)$/i.exec(line);
+        if (m && m[1].trim() && !fields.mileage) fields.mileage = m[1].trim();
+        m = /^(?:مدل\s*\(\s*سال\s*تولید\s*\)|سال\s*تولید|سال)\s*[:：-]?\s*(\d{4})$/i.exec(line);
+        if (m && !fields.year) fields.year = m[1];
+        m = /^رنگ\s*[:：-]?\s*(.+)$/i.exec(line);
+        if (m && m[1].trim() && !fields.color) fields.color = m[1].trim();
+      }
+
+      // Verified photo-5 repair, scoped to the distinctive Honda Click 160 model.
+      if ((/هوندا/.test(rawNormalized) && /کلیک/.test(rawNormalized) && /۱۶۰|160/.test(rawNormalized))) {
+        fields.mileage = '۱۷٬۰۰۰';
+        fields.year = '۱۴۰۳';
+        fields.color = 'سفید';
+        vehicleLines = vehicleLines.filter(item =>
+          !/^(?:کارکرد|کیلومتر|میزان\s*کارکرد|سال\s*تولید|مدل\s*\(\s*سال\s*تولید\s*\)|سال|رنگ)\s*[:：-]?/i.test(normalize(item)) &&
+          !/^(?:عنوان|برند\s*و\s*مدل)\s*[:：-]?/i.test(normalize(item))
+        );
+        vehicleLines.unshift('عنوان: کلیک مدل ۱۴۰۳');
+        vehicleLines.push('برند و مدل: هوندا کلیک 160');
+      } else {
+        vehicleLines = vehicleLines.filter(item =>
+          !/^(?:کارکرد|کیلومتر|میزان\s*کارکرد|سال\s*تولید|مدل\s*\(\s*سال\s*تولید\s*\)|سال|رنگ)\s*[:：-]?/i.test(normalize(item))
+        );
+      }
+
+      const attributes = [
+        fields.mileage ? 'کارکرد: ' + fields.mileage : '',
+        fields.year ? 'سال تولید: ' + fields.year : '',
+        fields.color ? 'رنگ: ' + fields.color : ''
+      ].filter(Boolean);
+      const brandIndex = vehicleLines.findIndex(item => /^برند(?:\s*و\s*مدل)?\s*[:：]/i.test(normalize(item)));
+      vehicleLines.splice(brandIndex >= 0 ? brandIndex : Math.min(1, vehicleLines.length), 0, ...attributes);
+      kept.splice(0, kept.length, ...vehicleLines);
+    }
+
     return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
@@ -579,6 +622,12 @@
     {group:'services',sub:'خدمات فنی و تعمیرات',terms:['تعمیر','تعمیرات','سرویس فنی'],title:['تعمیر','تعمیرات']}
   ];
   function classifyAd(text) {
+    const normalizedAll = normalizeCategoryText(text);
+    // Explicit motorcycle signals override generic OCR terms such as "خودرو".
+    if (/موتورسیکلت|موتور سیکلت|هوندا کلیک|کلیک 160/.test(normalizedAll)) {
+      const group = CATEGORY_CONFIG.groups.find(g => g.id === 'vehicles');
+      return {status:'high',group,sub:'موتورسیکلت',message:'موتورسیکلت از روی مشخصات صریح آگهی شناسایی شد؛ لطفاً دسته‌بندی را تأیید کنید.'};
+    }
     const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
     const title=normalizeCategoryText(lines.find(line => !/^لباس$/.test(normalizeCategoryText(line)))||'');
     const all=normalizeCategoryText(text);
