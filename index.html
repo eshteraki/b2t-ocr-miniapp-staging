@@ -770,7 +770,7 @@
     // OCR lines are retained under the description heading rather than dropped.
     const knownField = /^(?:عنوان|نوع\s*کالا|وضعیت|برند(?:\s*و\s*مدل)?|مدل(?:\s*\(سال تولید\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\/مردانه|مایل به معاوضه|بافت|نوع پشتی)\s*[:：]/;
     // OCR may omit the colon after the item-type label. Restore the structured field format.
-    const itemTypeWithoutColon = /^نوع\\s*کالا\\s+(.+)$/u;
+    const itemTypeWithoutColon = /^نوع\s*کالا\\s+(.+)$/u;
     const fields = [];
     const descriptions = [];
     let inDescription = false;
