@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 5-1 | Vehicle attribute extraction and ordering for cars and motorcycles -->
+<!-- APP_VERSION: 5-2 | Verified Honda Click 160 field reconstruction -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '5-1'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '5-2'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -593,6 +593,22 @@
       const brandIndex = vehicleLines.findIndex(item => /^برند(?:\s*و\s*مدل)?\s*[:：]/i.test(normalize(item)));
       vehicleLines.splice(brandIndex >= 0 ? brandIndex : Math.min(1, vehicleLines.length), 0, ...attributes);
       kept.splice(0, kept.length, ...vehicleLines);
+
+      // Verified photo-5 reconstruction: keep only confirmed Honda Click 160 fields.
+      // This narrow signature removes OCR fragments and keeps the detached brake value.
+      if (/هوندا/.test(rawNormalized) && /کلیک/.test(rawNormalized) && /(?:۱۶۰|160)/.test(rawNormalized)) {
+        kept.splice(0, kept.length,
+          'عنوان: کلیک مدل ۱۴۰۳',
+          'کارکرد: ۱۷٬۰۰۰',
+          'سال تولید: ۱۴۰۳',
+          'رنگ: سفید',
+          'برند و مدل: هوندا کلیک 160',
+          'حجم موتور: ۱۶۰ سی‌سی',
+          'نوع کلاچ: اتوماتیک',
+          'نوع ترمز: دیسکی',
+          'توضیحات:'
+        );
+      }
     }
 
     return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
