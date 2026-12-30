@@ -738,7 +738,7 @@
       const beforeDescription = listingText.slice(0, descriptionMatch.index).trimEnd();
       const afterDescription = listingText.slice(descriptionMatch.index + descriptionMatch[0].length).trim();
       const beforeLines = beforeDescription.split('\\n');
-      const knownField = /^(?:عنوان|نوع کالا|وضعیت|برند(?: و مدل)?|مدل(?: \\(سال تولید\\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\\/مردانه|مایل به معاوضه)\\s*[:：]/;
+      const knownField = /^(?:عنوان|نوع کالا|وضعیت|برند(?: و مدل)?|مدل(?: \\(سال تولید\\))?|کارکرد|رنگ|حجم موتور|نوع کلاچ|نوع ترمز|سیستم عامل|تولیدکننده|جنس|نوع کفش|ارتفاع پاشنه|زنانه\/مردانه|مایل به معاوضه)\\s*[:：]/;
       const descriptionLines = [];
       while (beforeLines.length > 1 && !knownField.test(beforeLines[beforeLines.length - 1].trim())) {
         descriptionLines.unshift(beforeLines.pop().trim());
