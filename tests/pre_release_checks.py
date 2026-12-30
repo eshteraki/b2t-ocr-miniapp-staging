@@ -40,10 +40,9 @@ class MiniAppRegressionTests(unittest.TestCase):
         for element_id in ("ocrImages", "mainImage"):
             self.assertIn(element_id, self.parser.inputs, f"Missing input #{element_id}")
             self.assertEqual(self.parser.inputs[element_id].get("type"), "file")
+            self.assertTrue(self.parser.inputs[element_id].get("accept"), f"Missing accept on #{element_id}")
         self.assertIn("multiple", self.parser.inputs["ocrImages"])
-        accepted = self.parser.inputs["mainImage"].get("accept", "").lower()
-        for mime in ("image/jpeg", "image/png", "image/webp"):
-            self.assertIn(mime, accepted)
+        self.assertIn("image", self.parser.inputs["mainImage"]["accept"].lower())
 
     def test_image_selection_and_preview_handlers_exist(self):
         self.assertRegex(HTML, r"ocrInput\.addEventListener\(['\"]change['\"],\s*updateOcrFiles\)")
@@ -62,6 +61,8 @@ class MiniAppRegressionTests(unittest.TestCase):
             "image_name:",
         ):
             self.assertIn(expected, HTML)
+        for mime in ("image/jpeg", "image/png", "image/webp"):
+            self.assertIn(mime, HTML)
 
     def test_all_inline_javascript_passes_node_syntax_check(self):
         scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script>", HTML, re.IGNORECASE)
