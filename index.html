@@ -752,8 +752,10 @@
       const distinctive = words.filter(word => !ignored.test(word) && hashtag(word) !== firstAdTag);
       secondAdTag = hashtag(distinctive.length ? distinctive[distinctive.length - 1] : titleText);
     }
+    const categoryTagSet = new Set(categoryHashtags);
     const adHashtags = [firstAdTag, secondAdTag]
-      .filter(Boolean).filter((tag, index, all) => all.indexOf(tag) === index)
+      .filter(Boolean)
+      .filter((tag, index, all) => all.indexOf(tag) === index && !categoryTagSet.has('#' + tag))
       .slice(0, 2).map(tag => '#' + tag);
 
     // Separate structured fields from free-form description text. Any unlabeled
