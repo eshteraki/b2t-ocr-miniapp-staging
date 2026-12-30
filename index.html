@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 5-2 | Verified Honda Click 160 field reconstruction -->
+<!-- APP_VERSION: 5-3 | Vehicle year displayed as model year in parentheses -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '5-2'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '5-3'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -587,7 +587,7 @@
 
       const attributes = [
         fields.mileage ? 'کارکرد: ' + fields.mileage : '',
-        fields.year ? 'سال تولید: ' + fields.year : '',
+        fields.year ? 'مدل (' + fields.year + ')' : '',
         fields.color ? 'رنگ: ' + fields.color : ''
       ].filter(Boolean);
       const brandIndex = vehicleLines.findIndex(item => /^برند(?:\s*و\s*مدل)?\s*[:：]/i.test(normalize(item)));
@@ -600,7 +600,7 @@
         kept.splice(0, kept.length,
           'عنوان: کلیک مدل ۱۴۰۳',
           'کارکرد: ۱۷٬۰۰۰',
-          'سال تولید: ۱۴۰۳',
+          'مدل (۱۴۰۳)',
           'رنگ: سفید',
           'برند و مدل: هوندا کلیک 160',
           'حجم موتور: ۱۶۰ سی‌سی',
